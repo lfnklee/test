@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>스톱워치</title>
+<style>
+  * { box-sizing: border-box; }
+
+  @keyframes bgPulse {
+    0%, 100% { background-color: #0a0000; }
+    50% { background-color: #1a0000; }
+  }
+  @keyframes borderPulse {
+    0%, 100% { box-shadow: 0 0 20px 4px rgba(255,30,30,0.35), inset 0 0 30px rgba(255,0,0,0.15); }
+    50% { box-shadow: 0 0 45px 10px rgba(255,30,30,0.75), inset 0 0 50px rgba(255,0,0,0.35); }
+  }
+  @keyframes textFlicker {
+    0%, 96%, 100% { opacity: 1; }
+    97% { opacity: 0.75; }
+    98% { opacity: 1; }
+  }
+  @keyframes sweep {
+    0% { background-position: 0 0; }
+    100% { background-position: 80px 0; }
+  }
+  @keyframes blinkDot {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.15; }
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at center, #170202 0%, #060000 70%, #000 100%);
+    font-family: 'Consolas', 'Courier New', monospace;
+    overflow: hidden;
+  }
+
+  body.running {
+    animation: bgPulse 1.4s ease-in-out infinite;
+  }
+
+  /* hazard stripe frame */
+  .hazard {
+    position: fixed;
+    left: 0; right: 0;
+    height: 14px;
+    background: repeating-linear-gradient(45deg, #ffb300 0 16px, #111 16px 32px);
+    opacity: 0.85;
+    z-index: 0;
+  }
+  .hazard.top { top: 0; }
+  .hazard.bottom { bottom: 0; }
+
+  .stopwatch {
+    position: relative;
+    z-index: 1;
+    background: linear-gradient(160deg, #150404, #0b0202 60%, #1a0505);
+    border: 2px solid #4a0808;
+    border-radius: 14px;
+    padding: 34px 40px 26px;
+    text-align: center;
+    width: 380px;
+    box-shadow: 0 0 20px 4px rgba(255,30,30,0.35), inset 0 0 30px rgba(255,0,0,0.15);
+    transition: border-color 0.3s ease;
+  }
+  .stopwatch.running {
+    border-color: #ff2b2b;
+    animation: borderPulse 1.4s ease-in-out infinite;
+  }
+
+  .status-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 14px;
+    font-size: 0.75rem;
+    letter-spacing: 3px;
+    color: #ff5252;
+    text-transform: uppercase;
+  }
+  .status-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #555;
+    box-shadow: 0 0 6px #555;
+  }
+  .status-dot.live {
+    background: #ff1a1a;
+    box-shadow: 0 0 10px #ff1a1a, 0 0 20px #ff1a1a;
+    animation: blinkDot 1s steps(2, start) infinite;
+  }
+
+  .time {
+    font-size: 3.4rem;
+    font-weight: 700;
+    color: #ff2f2f;
+    letter-spacing: 3px;
+    margin-bottom: 26px;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 8px rgba(255,40,40,0.9), 0 0 22px rgba(255,0,0,0.5);
+  }
+  body.running .time {
+    animation: textFlicker 2.5s linear infinite;
+  }
+  .time .ms {
+    font-size: 1.6rem;
+    color: #ff8a80;
+    opacity: 0.85;
+  }
+
+  .buttons {
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  button {
+    border: none;
+    border-radius: 50%;
+    width: 58px;
+    height: 58px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.12s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+    color: #fff;
+  }
+  button svg { width: 24px; height: 24px; fill: currentColor; }
+  button:active:not(:disabled) { transform: scale(0.88); }
+  button:disabled { opacity: 0.25; cursor: not-allowed; }
+
+  #startBtn {
+    background: radial-gradient(circle at 30% 30%, #ff3b3b, #a30000);
+    box-shadow: 0 0 14px rgba(255,40,40,0.7);
+  }
+  #startBtn:hover:not(:disabled) { box-shadow: 0 0 22px rgba(255,60,60,0.95); }
+
+  #pauseBtn {
+    background: radial-gradient(circle at 30% 30%, #ffb300, #a35c00);
+    box-shadow: 0 0 14px rgba(255,179,0,0.6);
+  }
+  #pauseBtn:hover:not(:disabled) { box-shadow: 0 0 22px rgba(255,179,0,0.9); }
+
+  #lapBtn {
+    background: radial-gradient(circle at 30% 30%, #4a90ff, #002a80);
+    box-shadow: 0 0 14px rgba(60,120,255,0.6);
+  }
+  #lapBtn:hover:not(:disabled) { box-shadow: 0 0 22px rgba(60,120,255,0.9); }
+
+  #resetBtn {
+    background: radial-gradient(circle at 30% 30%, #6b6b6b, #1e1e1e);
+    box-shadow: 0 0 10px rgba(255,255,255,0.15);
+  }
+  #resetBtn:hover:not(:disabled) { box-shadow: 0 0 18px rgba(255,255,255,0.3); }
+
+  .laps {
+    max-height: 150px;
+    overflow-y: auto;
+    text-align: left;
+    border-top: 1px dashed #5a1414;
+    padding-top: 10px;
+    margin: 0;
+  }
+  .laps::-webkit-scrollbar { width: 6px; }
+  .laps::-webkit-scrollbar-thumb { background: #4a0808; border-radius: 4px; }
+
+  .laps li {
+    list-style: none;
+    padding: 6px 4px;
+    font-size: 0.92rem;
+    color: #ffab91;
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 1px solid #2a0a0a;
+    font-variant-numeric: tabular-nums;
+  }
+  .laps li span:first-child { color: #ff6b6b; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<div class="hazard top"></div>
+<div class="hazard bottom"></div>
+
+<div class="stopwatch" id="panel">
+  <div class="status-row">
+    <span class="status-dot" id="statusDot"></span>
+    <span id="statusText">대기 중</span>
+  </div>
+  <div class="time" id="display">00:00:00<span class="ms">.00</span></div>
+  <div class="buttons">
+    <button id="startBtn" title="시작">
+      <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+    </button>
+    <button id="pauseBtn" title="일시정지" disabled>
+      <svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+    </button>
+    <button id="lapBtn" title="랩" disabled>
+      <svg viewBox="0 0 24 24"><path d="M5 3v18h2v-6.5l2.5-1 2.5 1 2.5-1 2.5 1V4.5l-2.5-1-2.5 1-2.5-1-2.5 1V3z"/></svg>
+    </button>
+    <button id="resetBtn" title="초기화">
+      <svg viewBox="0 0 24 24"><path d="M12 5V2L7 7l5 5V9c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg>
+    </button>
+  </div>
+  <ul class="laps" id="lapList"></ul>
+</div>
+
+<script>
+  let startTime = 0;
+  let elapsed = 0;
+  let timerInterval = null;
+  let lapCount = 0;
+
+  const display = document.getElementById('display');
+  const startBtn = document.getElementById('startBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const lapBtn = document.getElementById('lapBtn');
+  const lapList = document.getElementById('lapList');
+  const panel = document.getElementById('panel');
+  const statusDot = document.getElementById('statusDot');
+  const statusText = document.getElementById('statusText');
+
+  function formatTime(ms) {
+    const totalMs = Math.floor(ms);
+    const hours = Math.floor(totalMs / 3600000);
+    const minutes = Math.floor((totalMs % 3600000) / 60000);
+    const seconds = Math.floor((totalMs % 60000) / 1000);
+    const centis = Math.floor((totalMs % 1000) / 10);
+
+    const pad = (n) => String(n).padStart(2, '0');
+    return {
+      main: `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`,
+      ms: pad(centis)
+    };
+  }
+
+  function updateDisplay() {
+    const now = Date.now();
+    const currentElapsed = elapsed + (now - startTime);
+    const { main, ms } = formatTime(currentElapsed);
+    display.innerHTML = `${main}<span class="ms">.${ms}</span>`;
+  }
+
+  function setRunningUI(isRunning) {
+    document.body.classList.toggle('running', isRunning);
+    panel.classList.toggle('running', isRunning);
+    statusDot.classList.toggle('live', isRunning);
+    statusText.textContent = isRunning ? '작동 중' : (elapsed > 0 ? '일시정지' : '대기 중');
+  }
+
+  startBtn.addEventListener('click', () => {
+    startTime = Date.now();
+    timerInterval = setInterval(updateDisplay, 10);
+    startBtn.disabled = true;
+    pauseBtn.disabled = false;
+    lapBtn.disabled = false;
+    setRunningUI(true);
+  });
+
+  pauseBtn.addEventListener('click', () => {
+    clearInterval(timerInterval);
+    elapsed += Date.now() - startTime;
+    startBtn.disabled = false;
+    pauseBtn.disabled = true;
+    lapBtn.disabled = true;
+    setRunningUI(false);
+  });
+
+  resetBtn.addEventListener('click', () => {
+    clearInterval(timerInterval);
+    elapsed = 0;
+    startTime = 0;
+    lapCount = 0;
+    display.innerHTML = '00:00:00<span class="ms">.00</span>';
+    lapList.innerHTML = '';
+    startBtn.disabled = false;
+    pauseBtn.disabled = true;
+    lapBtn.disabled = true;
+    setRunningUI(false);
+  });
+
+  lapBtn.addEventListener('click', () => {
+    lapCount++;
+    const now = Date.now();
+    const currentElapsed = elapsed + (now - startTime);
+    const { main, ms } = formatTime(currentElapsed);
+    const li = document.createElement('li');
+    li.innerHTML = `<span>LAP ${lapCount}</span><span>${main}.${ms}</span>`;
+    lapList.prepend(li);
+  });
+</script>
+
+</body>
+</html>
